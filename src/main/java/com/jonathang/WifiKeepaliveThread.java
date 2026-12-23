@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -59,6 +60,11 @@ public class WifiKeepaliveThread
 		{
 			// macOS: `route -n get default` prints the gateway
 			Process process = Runtime.getRuntime().exec(new String[]{"route", "-n", "get", "default"});
+			if (!process.waitFor(500, TimeUnit.MILLISECONDS))
+			{
+				process.destroyForcibly();
+				throw new TimeoutException("no answer within 500ms");
+			}
 			try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream())))
 			{
 				String line;
@@ -72,11 +78,6 @@ public class WifiKeepaliveThread
 						return InetAddress.getByName(gateway);
 					}
 				}
-			}
-			if (!process.waitFor(500, TimeUnit.MILLISECONDS))
-			{
-				process.destroyForcibly();
-				log.warn("route command timed out after 500ms");
 			}
 		}
 		catch (Exception e)
