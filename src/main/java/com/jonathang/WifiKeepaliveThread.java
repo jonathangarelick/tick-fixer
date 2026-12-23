@@ -49,6 +49,8 @@ public class WifiKeepaliveThread
 	private DatagramSocket socket;
 	private long totalPacketsSent = 0;
 	private long totalErrors = 0;
+	/** True if the target is the detected router, false if the player chose a host */
+	private boolean autoTarget;
 
 	/**
 	 * Attempt to detect the default gateway IP by parsing the output of `route` or `netstat`.
@@ -122,7 +124,7 @@ public class WifiKeepaliveThread
 	 */
 	public static InetAddress resolveTarget(String configValue)
 	{
-		if (configValue == null || configValue.trim().isEmpty() || configValue.trim().equalsIgnoreCase("gateway"))
+		if (isGateway(configValue))
 		{
 			return detectDefaultGateway();
 		}
@@ -135,6 +137,11 @@ public class WifiKeepaliveThread
 		{
 			return null;
 		}
+	}
+
+	private static boolean isGateway(String configValue)
+	{
+		return configValue == null || configValue.trim().isEmpty() || configValue.trim().equalsIgnoreCase("gateway");
 	}
 
 	public void configure(InetAddress target, int port, int interval)
@@ -173,6 +180,7 @@ public class WifiKeepaliveThread
 		executor.submit(() ->
 		{
 			InetAddress resolved = resolveTarget(configValue);
+			autoTarget = resolved == null || isGateway(configValue);
 			if (resolved == null)
 			{
 				log.warn("Failed to resolve target host '{}', falling back to gateway detection", configValue);
@@ -332,6 +340,12 @@ public class WifiKeepaliveThread
 			if (errorsInARow.incrementAndGet() == FAILING_AFTER)
 			{
 				log.warn("Keepalive packets to {} are failing: {}", target.getHostAddress(), e.toString());
+				if (autoTarget)
+				{
+					// macOS can block apps from the local network, but not from addresses beyond the router
+					log.info("Using fallback target: 8.8.8.8");
+					targetAddress.set(resolveTarget("8.8.8.8"));
+				}
 			}
 		}
 	}

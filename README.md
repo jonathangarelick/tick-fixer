@@ -12,7 +12,7 @@ Instead of steady 600ms ticks, you get irregular intervals (500ms, 700ms, 580ms,
 
 ## The Solution
 
-A lightweight background thread sends 1-byte UDP packets at 50ms intervals to your default gateway. This steady outbound traffic prevents the Wi-Fi firmware from entering power save mode. Packets stay on your local network unless your router can't be found (some VPNs hide it), in which case they go to 8.8.8.8.
+A lightweight background thread sends 1-byte UDP packets at 50ms intervals to your default gateway. This steady outbound traffic prevents the Wi-Fi firmware from entering power save mode. Packets stay on your local network unless your router can't be found (some VPNs hide it) or packets to it are refused (macOS can block them), in which case they go to 8.8.8.8.
 
 ## Features
 
@@ -57,7 +57,7 @@ The tick quality overlay (`TickQualityTracker`) works on all platforms and measu
 ## Still Seeing Bad Ticks?
 
 - **AirDrop, AirPlay and Handoff** can make the Mac leave your Wi-Fi channel for a moment, again and again, and no keepalive can prevent that. On the AirDrop page in System Settings → General, set AirDrop to "No One" and turn off AirPlay Receiver and Handoff.
-- **The overlay says FAILING**: packets can't be sent. If your Wi-Fi works, macOS is probably blocking RuneLite from your local network. Set Target Host to 8.8.8.8, or turn on RuneLite (or Jagex Launcher) in System Settings → Privacy & Security → Local Network. If it is already on, turn it off and on again.
+- **The overlay says FAILING**: packets can't be sent. Check your Wi-Fi, and set Target Host back to gateway if you changed it.
 - **Ethernet** avoids all of this.
 
 ## Support
