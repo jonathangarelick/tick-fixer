@@ -116,6 +116,8 @@ public class WifiKeepaliveThread
 	 * Resolve the target address from the config string.
 	 *
 	 * <p>"gateway" triggers auto-detection; anything else is treated as a hostname/IP.
+	 *
+	 * @return the address, or null if the configured host cannot be resolved
 	 */
 	public static InetAddress resolveTarget(String configValue)
 	{
@@ -130,8 +132,7 @@ public class WifiKeepaliveThread
 		}
 		catch (Exception e)
 		{
-			log.error("Failed to resolve target host '{}', falling back to gateway detection", configValue, e);
-			return detectDefaultGateway();
+			return null;
 		}
 	}
 
@@ -157,8 +158,11 @@ public class WifiKeepaliveThread
 	/**
 	 * Resolve the target address asynchronously on this thread's executor,
 	 * so no blocking occurs on RuneLite's client threads.
+	 *
+	 * @param onUnknownHost called if the configured host cannot be resolved, in which case
+	 * the packets go to the default gateway instead
 	 */
-	public void resolveAndSetTarget(String configValue, int port, Runnable onSuccess, Runnable onFailure)
+	public void resolveAndSetTarget(String configValue, int port, Runnable onUnknownHost)
 	{
 		if (executor == null || !running.get())
 		{
@@ -168,24 +172,15 @@ public class WifiKeepaliveThread
 		executor.submit(() ->
 		{
 			InetAddress resolved = resolveTarget(configValue);
-			if (resolved != null)
+			if (resolved == null)
 			{
-				targetAddress.set(resolved);
-				targetPort.set(port);
-				log.info("Resolved keepalive target: {}:{}", resolved.getHostAddress(), port);
-				if (onSuccess != null)
-				{
-					onSuccess.run();
-				}
+				log.warn("Failed to resolve target host '{}', falling back to gateway detection", configValue);
+				onUnknownHost.run();
+				resolved = detectDefaultGateway();
 			}
-			else
-			{
-				log.error("Failed to resolve keepalive target '{}'", configValue);
-				if (onFailure != null)
-				{
-					onFailure.run();
-				}
-			}
+			targetAddress.set(resolved);
+			targetPort.set(port);
+			log.info("Resolved keepalive target: {}:{}", resolved.getHostAddress(), port);
 		});
 	}
 

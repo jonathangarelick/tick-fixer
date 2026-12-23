@@ -130,20 +130,7 @@ public class TickFixerPlugin extends Plugin
 
 			case "targetHost":
 			case "targetPort":
-				if (keepaliveThread != null)
-				{
-					String host = config.targetHost();
-					keepaliveThread.resolveAndSetTarget(host, config.targetPort(),
-						() -> log.debug("Keepalive target updated"),
-						() ->
-						{
-							keepaliveThread.pause();
-							clientThread.invokeLater(() ->
-								client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
-									"Tick Fixer: Failed to resolve host '" + host + "'. Keepalive is paused until a valid host is set.",
-									null));
-						});
-				}
+				resolveTarget();
 				break;
 
 			case "onlyWhenLoggedIn":
@@ -197,12 +184,32 @@ public class TickFixerPlugin extends Plugin
 		updatePaused();
 		keepaliveThread.start();
 
-		// Resolve target asynchronously on the keepalive executor thread
-		keepaliveThread.resolveAndSetTarget(config.targetHost(), config.targetPort(),
-			null,
-			() -> log.error("Failed to resolve keepalive target, keepalive will not send packets"));
+		resolveTarget();
 
 		log.info("Wi-Fi keepalive started, resolving target asynchronously (interval={}ms)", config.keepaliveIntervalMs());
+	}
+
+	/**
+	 * Resolve the target asynchronously on the keepalive executor thread, and tell the player
+	 * if the configured host does not exist.
+	 */
+	private void resolveTarget()
+	{
+		if (keepaliveThread == null)
+		{
+			return;
+		}
+
+		String host = config.targetHost();
+		keepaliveThread.resolveAndSetTarget(host, config.targetPort(), () -> clientThread.invokeLater(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
+					"Tick Fixer: Could not find host '" + host + "', so the keepalive is using your router instead.",
+					null);
+			}
+		}));
 	}
 
 	/**
