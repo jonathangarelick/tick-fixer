@@ -50,6 +50,9 @@ public class TickFixerPlugin extends Plugin
 	@Getter
 	private WifiKeepaliveThread keepaliveThread;
 
+	/** Set by a login, world hop or lost connection, cleared once the player is in a world again */
+	private boolean joiningWorld;
+
 	@Provides
 	TickFixerConfig provideConfig(ConfigManager configManager)
 	{
@@ -73,6 +76,7 @@ public class TickFixerPlugin extends Plugin
 			config.tickSampleSize(),
 			config.tickQualityThresholdMs()
 		);
+		joiningWorld = client.getGameState() != GameState.LOGGED_IN;
 
 		overlayManager.add(overlay);
 
@@ -102,9 +106,25 @@ public class TickFixerPlugin extends Plugin
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (event.getGameState() == GameState.LOGGED_IN && tickQualityTracker != null)
+		if (tickQualityTracker == null)
 		{
+			return;
+		}
+
+		GameState state = event.getGameState();
+		if (state == GameState.LOGGED_IN && joiningWorld)
+		{
+			joiningWorld = false;
 			tickQualityTracker.reset();
+		}
+		else if (state == GameState.LOGGED_IN)
+		{
+			// Crossing into a new map region also ends here. Loading it can hold up a tick or two.
+			tickQualityTracker.skip(2);
+		}
+		else if (state != GameState.LOADING)
+		{
+			joiningWorld = true;
 		}
 
 		updatePaused();

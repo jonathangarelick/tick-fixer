@@ -57,11 +57,19 @@ public class TickQualityTracker
 	}
 
 	/**
-	 * Returns true if the tracker is still in the disregard period after a reset.
+	 * Leave the next few ticks out of the sample, keeping what was measured so far.
+	 */
+	public void skip(int ticks)
+	{
+		disregardRemaining = Math.max(disregardRemaining, ticks);
+	}
+
+	/**
+	 * Returns true if nothing has been measured since the last reset.
 	 */
 	public boolean isWaiting()
 	{
-		return disregardRemaining > 0;
+		return count == 0;
 	}
 
 	/**
