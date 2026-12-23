@@ -116,6 +116,8 @@ public class TickFixerPlugin extends Plugin
 		{
 			joiningWorld = false;
 			tickQualityTracker.reset();
+			// The Mac may be on a different network than last time
+			resolveTarget();
 		}
 		else if (state == GameState.LOGGED_IN)
 		{
@@ -223,6 +225,7 @@ public class TickFixerPlugin extends Plugin
 		String host = config.targetHost();
 		keepaliveThread.resolveAndSetTarget(host, config.targetPort(), () -> clientThread.invokeLater(() ->
 		{
+			// There is no chat at the login screen, but the target is resolved again after login
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
 				client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
