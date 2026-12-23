@@ -33,11 +33,15 @@ public class WifiKeepaliveThread
 	/** Single-byte payload — minimal packet to keep the radio awake */
 	private static final byte[] KEEPALIVE_PAYLOAD = new byte[]{0x00};
 
+	/** Failed sends in a row before the keepalive counts as failing (one second at the default interval) */
+	private static final int FAILING_AFTER = 20;
+
 	private final AtomicBoolean running = new AtomicBoolean(false);
 	private final AtomicBoolean paused = new AtomicBoolean(false);
 	private final AtomicInteger intervalMs = new AtomicInteger(50);
 	private final AtomicReference<InetAddress> targetAddress = new AtomicReference<>();
 	private final AtomicInteger targetPort = new AtomicInteger(9);
+	private final AtomicInteger errorsInARow = new AtomicInteger(0);
 
 	private ScheduledExecutorService executor;
 	private ScheduledFuture<?> scheduledTask;
@@ -205,6 +209,15 @@ public class WifiKeepaliveThread
 		return running.get();
 	}
 
+	/**
+	 * Returns true if packets are not going out, e.g. because the network is down or
+	 * macOS is blocking RuneLite from the local network.
+	 */
+	public boolean isFailing()
+	{
+		return errorsInARow.get() >= FAILING_AFTER;
+	}
+
 	public void start()
 	{
 		if (running.get())
@@ -315,13 +328,14 @@ public class WifiKeepaliveThread
 			);
 			socket.send(packet);
 			totalPacketsSent++;
+			errorsInARow.set(0);
 		}
 		catch (Exception e)
 		{
 			totalErrors++;
-			if (totalErrors % 100 == 1)
+			if (errorsInARow.incrementAndGet() == FAILING_AFTER)
 			{
-				log.debug("Keepalive send error (total errors: {}): {}", totalErrors, e.getMessage());
+				log.warn("Keepalive packets to {} are failing: {}", target.getHostAddress(), e.toString());
 			}
 		}
 	}

@@ -126,6 +126,11 @@ public class TickFixerOverlay extends OverlayPanel
 			keepaliveStatus = "PAUSED";
 			keepaliveColor = Color.YELLOW;
 		}
+		else if (keepalive.isFailing())
+		{
+			keepaliveStatus = "FAILING";
+			keepaliveColor = Color.RED;
+		}
 		else
 		{
 			keepaliveStatus = "ACTIVE";
