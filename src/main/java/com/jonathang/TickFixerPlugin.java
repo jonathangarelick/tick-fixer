@@ -107,25 +107,7 @@ public class TickFixerPlugin extends Plugin
 			tickQualityTracker.reset();
 		}
 
-		if (keepaliveThread == null)
-		{
-			return;
-		}
-
-		if (config.onlyWhenLoggedIn())
-		{
-			if (event.getGameState() == GameState.LOGGED_IN)
-			{
-				keepaliveThread.unpause();
-				log.debug("Keepalive resumed — logged in");
-			}
-			else if (event.getGameState() == GameState.LOGIN_SCREEN
-				|| event.getGameState() == GameState.CONNECTION_LOST)
-			{
-				keepaliveThread.pause();
-				log.debug("Keepalive paused — not logged in (state={})", event.getGameState());
-			}
-		}
+		updatePaused();
 	}
 
 	@Subscribe
@@ -162,6 +144,10 @@ public class TickFixerPlugin extends Plugin
 									null));
 						});
 				}
+				break;
+
+			case "onlyWhenLoggedIn":
+				updatePaused();
 				break;
 
 			case "tickQualityThresholdMs":
@@ -208,12 +194,7 @@ public class TickFixerPlugin extends Plugin
 		keepaliveThread = new WifiKeepaliveThread();
 		keepaliveThread.setInterval(config.keepaliveIntervalMs());
 
-		// If configured to only run when logged in, start paused
-		if (config.onlyWhenLoggedIn() && client.getGameState() != GameState.LOGGED_IN)
-		{
-			keepaliveThread.pause();
-		}
-
+		updatePaused();
 		keepaliveThread.start();
 
 		// Resolve target asynchronously on the keepalive executor thread
@@ -222,6 +203,36 @@ public class TickFixerPlugin extends Plugin
 			() -> log.error("Failed to resolve keepalive target, keepalive will not send packets"));
 
 		log.info("Wi-Fi keepalive started, resolving target asynchronously (interval={}ms)", config.keepaliveIntervalMs());
+	}
+
+	/**
+	 * Pause or resume the keepalive to match the game state and the "Only When Logged In" setting.
+	 *
+	 * <p>Synchronized because switching profiles changes settings from a different thread.
+	 */
+	private synchronized void updatePaused()
+	{
+		WifiKeepaliveThread keepalive = keepaliveThread;
+		if (keepalive == null)
+		{
+			return;
+		}
+
+		GameState state = client.getGameState();
+		boolean inGame = state == GameState.LOGGED_IN
+			|| state == GameState.LOADING
+			|| state == GameState.HOPPING;
+
+		if (config.onlyWhenLoggedIn() && !inGame)
+		{
+			keepalive.pause();
+			log.debug("Keepalive paused — not logged in (state={})", state);
+		}
+		else
+		{
+			keepalive.unpause();
+			log.debug("Keepalive resumed (state={})", state);
+		}
 	}
 
 	private void stopKeepalive()
