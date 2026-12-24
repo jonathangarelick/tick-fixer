@@ -189,6 +189,8 @@ public class WifiKeepaliveThread
 			}
 			targetAddress.set(resolved);
 			targetPort.set(port);
+			// Failures of the old target must not use up the new one's chance to switch to 8.8.8.8
+			errorsInARow.set(0);
 			log.info("Resolved keepalive target: {}:{}", resolved.getHostAddress(), port);
 		});
 	}

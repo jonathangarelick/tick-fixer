@@ -57,4 +57,22 @@ public class WifiKeepaliveThreadTest
 			}
 		}
 	}
+
+	@Test(timeout = 10_000)
+	public void newTargetStartsWithoutFailures() throws Exception
+	{
+		// Nothing can be sent to port 0
+		keepalive.setTarget(InetAddress.getLoopbackAddress(), 0);
+		while (!keepalive.isFailing())
+		{
+			Thread.sleep(1);
+		}
+
+		// The switch to 8.8.8.8 needs a full run of failures on the new target, so the old ones can't count
+		keepalive.resolveAndSetTarget("127.0.0.1", 0, () -> {});
+		while (keepalive.isFailing())
+		{
+			Thread.sleep(1);
+		}
+	}
 }
